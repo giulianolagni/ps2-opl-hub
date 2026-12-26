@@ -22,8 +22,15 @@ OPL (Open PS2 Loader) + wLaunchELF, com sincronização opcional para MX4SIO.
   `frontend/`, com as abas Biblioteca, Inbox & Fila, PS2 Rede, MX4SIO Sync e
   Configurações; a API serve o build de `frontend/dist`.
 
-**Ainda não existe**: o container Samba. O frontend não tem testes automatizados. A API **não tem autenticação**. Nada foi testado em um PS2 ou cartão
-SD reais, só contra o servidor mock e diretórios temporários.
+- **Fase 6 (concluída, v1.0.0)**: `Dockerfile` multi-stage, `docker-compose.yml` (app,
+  Samba SMBv1 isolado e perfil opcional `udpbd`), `README.md`, `docs/GUIA_PS2_REDE.md` e
+  varredura periódica da inbox.
+
+**Pendências:** o frontend não tem testes automatizados. A API **não tem autenticação**.
+Nada foi testado em um PS2 ou cartão SD reais, só contra o servidor mock e diretórios
+temporários. **As imagens e os containers Docker nunca foram construídos nem executados**
+(o host de desenvolvimento não tem Docker): negociação SMBv1 com o OPL, posse de arquivos
+em bind mounts e UDPBD estão sem validação.
 
 ## Arquitetura
 
@@ -66,8 +73,9 @@ cartão MX4SIO.
 | `backend/app/services/` | `inbox_processor.py`, `watcher.py`, `art_service.py`, `ps2_ftp_service.py`, `mx4sio_sync.py`, `events.py`, `runtime_settings.py` |
 | `backend/tests/` | Testes; `fixtures/iso_builder.py` gera imagens e `fixtures/mock_ftp.py` imita o `ps2ftpd` |
 | `frontend/` | SPA React: `src/api/` (tipos e cliente), `src/hooks/` (SSE), `src/tabs/`, `src/components/` |
-| `docker/` | Containers, incluindo o Samba (a criar) |
-| `docs/` | Documentação complementar |
+| `Dockerfile`, `docker-compose.yml` | Imagem da aplicação e stack |
+| `docker/` | `app/entrypoint.sh`, `smb/` (Samba) e `udpbd/` (opcional) |
+| `docs/` | `GUIA_PS2_REDE.md` |
 | `data/` | Runtime, **fora do git**: `inbox/`, `PS2SMB/`, `backups/`, `cache/` |
 
 ### Regras do processamento da inbox
@@ -82,6 +90,10 @@ cartão MX4SIO.
 - Mídia: acima de 700 MiB é DVD; senão `CD-XA001` no PVD indica CD. BIN de setores
   2352 é sempre CD.
 - ZSO: cabeçalho `<4sIQIBBH` (24 bytes).
+
+- O watcher também varre a inbox a cada 5 s: eventos de arquivo não chegam ao container
+  por bind mounts do Docker Desktop. O que continua na inbox depois de processado só é
+  repetido se mudar.
 
 ### Regras de artes e CFG
 
@@ -156,7 +168,7 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt   # Linux/macOS: .venv/bin/python
 .venv\Scripts\python -m pytest
 # da raiz também funciona (pytest.ini): backend\.venv\Scripts\pytest.exe
-.venv\Scripts\python -m uvicorn app.main:app --reload
+.venv\Scripts\python -m uvicorn app.main:app --reload --port 8095
 ```
 
 Ao subir com `uvicorn` pela linha de comando, host e porta vêm das flags
@@ -165,7 +177,7 @@ Ao subir com `uvicorn` pela linha de comando, host e porta vêm das flags
 ```powershell
 # a partir de frontend/
 npm install
-npm run dev         # http://localhost:5173, com proxy de /api para 127.0.0.1:8000
+npm run dev         # http://localhost:5173, com proxy de /api para 127.0.0.1:8095
 npm run typecheck   # tsc --noEmit
 npm run build       # gera frontend/dist
 ```
@@ -183,6 +195,24 @@ escrever na API em desenvolvimento.
   algumas vezes em seguida.
 - Modo de compatibilidade N do OPL = bit `1 << (N-1)` de `$Compatibility`.
 - `PATCH /api/settings` e `.cfg`: enviar só o que mudou.
+
+## Docker
+
+```powershell
+docker compose up -d --build            # app e Samba
+docker compose --profile udpbd up -d    # também o UDPBD (experimental)
+```
+
+- `docker/` e `*.sh` usam LF (`.gitattributes`); o checkout com CRLF quebra o `sh`.
+- `environment` no compose sobrepõe o `.env` no que só vale fora do container (host,
+  diretórios, MX4SIO).
+- App e Samba gravam `data/PS2SMB` com o mesmo `PS2HUB_PUID`/`PS2HUB_PGID`.
+- O `ps2-smb` monta só `./data/PS2SMB` e não usa `env_file`.
+- Variáveis só do compose entram **comentadas** no `.env.example` (o teste exige que as
+  ativas sejam exatamente os campos de `Settings`).
+- `test_docker_stack.py` roda o `entrypoint.sh` do Samba com comandos simulados e um
+  `uvicorn` real com o `frontend/dist` (é pulado sem o build).
+- OPL oficial não suporta UDPBD.
 
 ## Convenções de código
 

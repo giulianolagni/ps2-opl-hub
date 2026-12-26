@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ps2-opl-hub-backend"
-version = "0.1.0"
+version = "1.0.0"
 description = "Backend do ps2-opl-hub: gerenciador de PlayStation 2 para OPL e wLaunchELF"
 requires-python = ">=3.12"
 # Manter em sincronia com requirements.txt.
@@ -27,6 +27,7 @@ dev = [
     "pytest>=9.2,<10",
     "pytest-asyncio>=1.5,<2",
     "pycdlib>=1.23,<2",
+    "PyYAML>=6,<7",
 ]
 
 [tool.setuptools.packages.find]

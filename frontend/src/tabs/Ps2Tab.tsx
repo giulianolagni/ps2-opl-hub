@@ -158,7 +158,9 @@ export function Ps2Tab({ active }: { active: boolean }) {
               <li>Salve as alterações e inicie o modo <b>ETH</b> para listar os jogos.</li>
             </ol>
             <p className="mt-2 text-xs text-slate-500">
-              O hub ainda não inclui o servidor SMB: a pasta PS2SMB precisa ser compartilhada por um servidor SMBv1 isolado, apenas na rede local.
+              Com o Docker Compose, o servidor SMBv1 isolado sobe junto, no serviço <b>ps2-smb</b>, e compartilha somente a pasta PS2SMB.
+              Sem Docker, compartilhe essa pasta por um servidor SMBv1 isolado. O SMBv1 é inseguro: use apenas na rede local e nunca o exponha à internet.
+              No Docker, defina <code>PS2HUB_SMB_ADVERTISE_HOST</code> no <code>.env</code> com o IP do computador e altere share, porta e usuário lá, não em Configurações.
             </p>
           </>
         )}

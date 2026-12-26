@@ -7,7 +7,7 @@ import pytest
 from app.config import Settings
 from app.db.models import JobStatus
 from app.services import watcher
-from app.services.inbox_processor import InboxProcessor
+from app.services.inbox_processor import InboxProcessor, ProcessResult
 from app.services.watcher import InboxWatcher, StabilityTracker
 from tests.fixtures import iso_builder
 
@@ -137,6 +137,59 @@ async def test_bin_arriving_after_cue(
 
     [job] = await processor.database.list_jobs()
     assert job.source_name == "game.cue"
+
+
+class SilentObserver:
+    """Observador que nunca avisa, como num bind mount do Docker Desktop."""
+
+    def schedule(self, *_: object, **__: object) -> None: ...
+
+    def start(self) -> None: ...
+
+    def stop(self) -> None: ...
+
+    def join(self) -> None: ...
+
+
+async def test_periodic_scan_finds_files_without_events(
+    processor: InboxProcessor, settings: Settings, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(watcher, "Observer", SilentObserver)
+    instance = InboxWatcher(
+        processor, stability_seconds=STABILITY, poll_interval=0.05, rescan_interval=0.1
+    )
+
+    async with instance:
+        iso_builder.write_iso(settings.inbox_dir / "depois.iso")
+        await wait_until((settings.smb_dir / "DVD" / "depois.iso").exists)
+
+    [job] = await processor.database.list_jobs()
+    assert job.status is JobStatus.DONE
+
+
+async def test_periodic_scan_does_not_reprocess_retained_original(
+    processor: InboxProcessor, settings: Settings, monkeypatch: pytest.MonkeyPatch
+):
+    """O jogo entrou na biblioteca, mas o original não pôde ser apagado."""
+    path = settings.inbox_dir / "preso.iso"
+    calls = 0
+
+    async def done_but_retained(candidate: Path) -> ProcessResult:
+        nonlocal calls
+        calls += 1
+        return ProcessResult(1, JobStatus.DONE)
+
+    monkeypatch.setattr(processor, "process_if_present", done_but_retained)
+    instance = InboxWatcher(
+        processor, stability_seconds=STABILITY, poll_interval=0.05, rescan_interval=0.1
+    )
+
+    async with instance:
+        iso_builder.write_iso(path)
+        await wait_until(lambda: calls == 1)
+        await asyncio.sleep(STABILITY * 4)
+
+    assert calls == 1
 
 
 async def test_environment_failure_is_not_retried_until_file_changes(

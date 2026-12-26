@@ -1,0 +1,6 @@
+# Scripts e arquivos usados dentro dos containers precisam de LF, mesmo com
+# core.autocrlf=true no Windows: o CRLF quebra o `sh` do Alpine.
+*.sh text eol=lf
+docker/** text eol=lf
+Dockerfile text eol=lf
+.dockerignore text eol=lf

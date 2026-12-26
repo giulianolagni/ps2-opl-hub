@@ -18,7 +18,7 @@ def test_defaults():
     settings = load()
 
     assert settings.web_host == "127.0.0.1"
-    assert settings.web_port == 8000
+    assert settings.web_port == 8095
     assert settings.inbox_dir == REPO_ROOT / "data" / "inbox"
     assert settings.smb_dir == REPO_ROOT / "data" / "PS2SMB"
     assert settings.backups_dir == REPO_ROOT / "data" / "backups"

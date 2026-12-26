@@ -16,3 +16,4 @@ python-multipart>=0.0.20,<1
 pytest>=9.2,<10
 pytest-asyncio>=1.5,<2
 pycdlib>=1.23,<2
+PyYAML>=6,<7

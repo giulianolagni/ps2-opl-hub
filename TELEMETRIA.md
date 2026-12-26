@@ -10,6 +10,8 @@ Registro consolidado do consumo do Claude Code CLI (`claude --output-format json
 | Fase 3 — Cliente FTP e Backups MC/OPL | `high` | 30 | 909.6s | 38 (+171.390 opus / 27.870 haiku) | 142.781 (+168.752 haiku) | 1.607.455 (+437.780 haiku) | 83.931 (+14.457 opus / 19.051 haiku) | $2.5950 | `feat(fase-3): cliente ftp wlaunchelf, backup mc e update opl` |
 | Fase 4 — API FastAPI, SSE e MX4SIO | `medium` | 17 | 738.3s | 26 (+265.995 opus) | 137.498 | 1.347.439 | 59.703 (+21.992 opus) | $2.7798 | `feat(fase-4): api fastapi, eventos sse e sync seguro mx4sio` |
 | Fase 5 — Dashboard Web React + Tailwind | `medium` | 36 | 827.2s | 52 (+268.947 opus / 9.696 haiku) | 170.408 (+133.721 haiku) | 3.108.548 (+101.914 haiku) | 58.763 (+14.111 opus / 7.121 haiku) | $2.9552 | `feat(fase-5): dashboard web completo` |
+| Fase 6 — Docker SMBv1, Docs e Entrega | `high` | 34 | 872.8s | 52 (+228.377 opus / 34.131 haiku) | 174.842 (+188.424 haiku) | 2.782.078 (+354.868 haiku) | 67.884 (+23.069 opus / 15.212 haiku) | $3.1516 | `chore(fase-6): stack docker smbv1, docs e entrega v1.0.0` |
+| **Total (Fases 0–6)** | — | **181** | **5.171.1s** | **262** (+1.558.049 opus / 267.450 haiku) | **977.122** (+728.909 haiku) | **12.784.170** (+1.452.994 haiku) | **438.579** (+122.239 opus / 71.505 haiku) | **$18.5886** | **7 commits** |
 
 ## Detalhamento por Fase
 
@@ -57,3 +59,11 @@ Registro consolidado do consumo do Claude Code CLI (`claude --output-format json
   - `claude-opus-5-6`: input=268.947, output=14.111, custo=$1.3580
   - `claude-haiku-5-5`: input=9.696, cache_creation=133.721, cache_read=101.914, output=7.121 (thinking=1.923), custo=$0.0223
 - **Gate de QA:** `tsc --noEmit` (0 erros), `vite build` (883ms), 565 passed + 1 skipped em 41.91s.
+
+### Fase 6
+- **Session ID:** `58e38fc8-9f2c-4aa9-8d69-fb6d437903fc`
+- **Modelos reportados:**
+  - `claude-sonnet-5-6`: input=52, cache_creation=174.842, cache_read=2.782.078, output=67.884 (thinking=26.544), custo=$1.6412
+  - `claude-opus-5-6`: input=228.377, output=23.069, custo=$1.3749
+  - `claude-haiku-5-5`: input=34.131, cache_creation=188.424, cache_read=354.868, output=15.212 (thinking=8.279), custo=$0.1356
+- **Gate de QA:** `tsc --noEmit` (0 erros), `vite build` (869ms), **597 passed, 1 skipped** (567 testes core/API/frontend + 30 testes da stack Docker/Samba/smoke test HTTP real).

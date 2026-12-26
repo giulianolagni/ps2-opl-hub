@@ -1,0 +1,76 @@
+# Requer Docker Compose 2.24 ou mais novo (env_file opcional).
+# Configuração: copie .env.example para .env. Nada sensível fica neste arquivo.
+name: ps2-opl-hub
+
+services:
+  ps2-opl-hub:
+    build: .
+    ports:
+      - "${PS2HUB_WEB_PORT:-8095}:${PS2HUB_WEB_PORT:-8095}"
+    env_file:
+      - path: .env
+        required: false
+    # `environment` tem precedência sobre o .env: valores que só valem fora do
+    # container (host local, caminhos do computador) são substituídos aqui.
+    environment:
+      PS2HUB_WEB_HOST: 0.0.0.0
+      PS2HUB_WEB_PORT: ${PS2HUB_WEB_PORT:-8095}
+      PS2HUB_INBOX_DIR: /app/data/inbox
+      PS2HUB_SMB_DIR: /app/data/PS2SMB
+      PS2HUB_BACKUPS_DIR: /app/data/backups
+      PS2HUB_DATABASE_PATH: /app/data/ps2hub.db
+      PS2HUB_ART_CACHE_DIR: /app/data/cache/art
+      PS2HUB_METADATA_CACHE_DIR: /app/data/cache/metadata
+      PS2HUB_RUNTIME_SETTINGS_PATH: /app/data/runtime_settings.json
+      # MX4SIO no Docker exige montar o cartão (ver docs/GUIA_PS2_REDE.md).
+      PS2HUB_MX4SIO_MOUNT_DIR: ""
+      # Os mesmos do ps2-smb, mesmo quando definidos no shell e não no .env.
+      PS2HUB_PUID: ${PS2HUB_PUID:-1000}
+      PS2HUB_PGID: ${PS2HUB_PGID:-1000}
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+  # SMBv1 isolado: enxerga somente data/PS2SMB e fica em uma rede própria.
+  ps2-smb:
+    build: ./docker/smb
+    ports:
+      - "${PS2HUB_SMB_PORT:-445}:445"
+    environment:
+      PS2HUB_SMB_SHARE_NAME: ${PS2HUB_SMB_SHARE_NAME:-PS2SMB}
+      PS2HUB_SMB_USERNAME: ${PS2HUB_SMB_USERNAME:-}
+      PS2HUB_SMB_PASSWORD: ${PS2HUB_SMB_PASSWORD:-}
+      PS2HUB_PUID: ${PS2HUB_PUID:-1000}
+      PS2HUB_PGID: ${PS2HUB_PGID:-1000}
+    volumes:
+      - ./data/PS2SMB:/ps2smb
+    networks:
+      - smb
+    restart: unless-stopped
+
+  # Opcional e experimental: docker compose --profile udpbd up -d
+  ps2-udpbd:
+    profiles: ["udpbd"]
+    build: ./docker/udpbd
+    # O servidor não trata SIGTERM: sem um init, o `stop` esperaria até matá-lo.
+    init: true
+    ports:
+      - "48573:48573/udp"
+    volumes:
+      - type: bind
+        source: ${PS2HUB_UDPBD_IMAGE:-./data/udpbd/ps2games.img}
+        target: /image.img
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - udpbd
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+networks:
+  smb:
+  udpbd:

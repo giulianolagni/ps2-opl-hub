@@ -1,7 +1,9 @@
 """Observa `inbox/` e processa cada arquivo depois que ele para de mudar.
 
 O `watchdog` só avisa que há um candidato; a decisão de processar é do laço
-assíncrono, que acompanha tamanho e data até ficarem estáveis.
+assíncrono, que acompanha tamanho e data até ficarem estáveis. A `inbox/` também é
+varrida periodicamente: em um bind mount do Docker Desktop (Windows/macOS), as
+cópias feitas pelo hospedeiro não geram eventos dentro do container.
 """
 
 import asyncio
@@ -139,14 +141,16 @@ class InboxWatcher:
         *,
         stability_seconds: float | None = None,
         poll_interval: float | None = None,
+        rescan_interval: float = 5.0,
     ) -> None:
         if stability_seconds is None:
             stability_seconds = processor.settings.inbox_stability_seconds
         self.processor = processor
         self._tracker = StabilityTracker(stability_seconds)
         self._poll_interval = poll_interval or max(0.05, min(1.0, stability_seconds / 2))
+        self._rescan_interval = rescan_interval
         self._pending: set[Path] = set()
-        # Falhas que ficaram na inbox: só tenta de novo se o arquivo mudar.
+        # O que continuou na inbox depois de processado: só repete se o arquivo mudar.
         self._failed: dict[Path, Signature] = {}
         self._observer: BaseObserver | None = None
         self._task: asyncio.Task[None] | None = None
@@ -167,8 +171,7 @@ class InboxWatcher:
         observer.start()
         self._observer = observer
         # Depois de observar, para não perder o que chegar durante a varredura.
-        for path in self.processor.inbox_dir.iterdir():
-            self._notify(path)
+        self._scan()
         self._task = asyncio.create_task(self._run())
 
     async def stop(self) -> None:
@@ -211,8 +214,19 @@ class InboxWatcher:
             except OSError as exc:
                 logger.warning("não foi possível listar a inbox: %s", exc)
 
+    def _scan(self) -> None:
+        try:
+            for path in self.processor.inbox_dir.iterdir():
+                self._notify(path)
+        except OSError as exc:
+            logger.warning("não foi possível listar a inbox: %s", exc)
+
     async def _run(self) -> None:
+        next_scan = time.monotonic() + self._rescan_interval
         while not self._stopping.is_set():
+            if time.monotonic() >= next_scan:
+                self._scan()
+                next_scan = time.monotonic() + self._rescan_interval
             for path in sorted(self._pending):
                 if self._stopping.is_set():
                     break
@@ -242,7 +256,9 @@ class InboxWatcher:
         result = await self.processor.process_if_present(path)
         if result is None:
             return
-        if result.status is JobStatus.ERROR and result.retained:
+        # Falha que manteve o arquivo, ou original que não pôde ser apagado: sem
+        # isto, a varredura periódica o processaria de novo.
+        if result.retained or (result.status is JobStatus.DONE and path.exists()):
             self._failed[path] = signature
         else:
             self._failed.pop(path, None)

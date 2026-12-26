@@ -1,0 +1,39 @@
+# Gerado em /etc/samba/smb.conf pelo entrypoint.sh, que substitui os campos @...@.
+# SMBv1 é inseguro e existe só porque o OPL exige. Use apenas na rede local.
+[global]
+    workgroup = WORKGROUP
+    server string = ps2-opl-hub
+    server role = standalone server
+
+    # Exigido pelo OPL.
+    server min protocol = NT1
+    client min protocol = NT1
+    ntlm auth = ntlmv1-permitted
+    lanman auth = yes
+
+    security = user
+    passdb backend = tdbsam
+    map to guest = @MAP_TO_GUEST@
+    guest account = @GUEST_ACCOUNT@
+
+    # Só SMB direto na porta 445, sem NetBIOS nem impressoras.
+    disable netbios = yes
+    smb ports = 445
+    load printers = no
+    printing = bsd
+    printcap name = /dev/null
+    disable spoolss = yes
+    log level = 1
+
+[@SHARE_NAME@]
+    path = /ps2smb
+    browsable = yes
+    read only = no
+    guest ok = @GUEST_OK@
+    @VALID_USERS@
+    # Mesmo dono dos arquivos criados pela aplicação: VMC/ e CFG/ ficam graváveis.
+    force user = @SHARE_USER@
+    force group = @SHARE_GROUP@
+    create mask = 0664
+    directory mask = 0775
+    wide links = no

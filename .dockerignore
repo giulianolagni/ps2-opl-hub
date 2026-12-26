@@ -1,0 +1,19 @@
+# Diferente do .gitignore: sem `**/`, o padrão só vale na raiz do contexto.
+.git
+data/
+**/.env
+**/.env.*
+!.env.example
+**/.venv
+**/node_modules
+**/dist
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.pytest_tmp
+# Imagens de jogos nunca entram no contexto de build.
+**/*.iso
+**/*.zso
+**/*.bin
+**/*.cue
+**/*.img

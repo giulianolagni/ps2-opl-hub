@@ -8,7 +8,7 @@ export default defineConfig({
     // A API só aceita escritas vindas desta origem em desenvolvimento.
     port: 5173,
     strictPort: true,
-    proxy: { '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false } },
+    proxy: { '/api': { target: 'http://127.0.0.1:8095', changeOrigin: false } },
   },
   build: { outDir: 'dist', emptyOutDir: true },
 });
