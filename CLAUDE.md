@@ -5,9 +5,13 @@ OPL (Open PS2 Loader) + wLaunchELF, com sincronização opcional para MX4SIO.
 
 ## Estado atual
 
-**Fase 0 (fundação)**: configuração, `/api/health` e fixtures de teste.
-Os demais componentes descritos abaixo são o alvo da arquitetura e **ainda não
-existem** no código.
+- **Fase 0 (fundação)**: configuração, `/api/health` e fixtures de teste.
+- **Fase 1 (concluída)**: leitor ISO9660, conversão `.bin/.cue`, extração segura de
+  `.zip`/`.7z`, ZSO, catálogo SQLite, processador e watcher da `inbox/`.
+
+**Ainda não existem**: capas/metadados (`ART/`), FTP, sync MX4SIO, container Samba,
+frontend e endpoints além de `/api/health`. O `InboxWatcher` ainda **não é iniciado
+pela API** (`app/main.py`).
 
 ## Arquitetura
 
@@ -26,7 +30,7 @@ existem** no código.
   PS2 (wLaunchELF) ◄──── FTP ──── backend
 ```
 
-Fluxo previsto para uma imagem nova:
+Fluxo de uma imagem nova (o passo 5, exceto o registro no SQLite, ainda não existe):
 
 1. Chega em `data/inbox` e é detectada (watchdog).
 2. Validação ISO9660 e leitura do `SYSTEM.CNF` para obter o Game ID.
@@ -42,11 +46,27 @@ cartão MX4SIO.
 | Caminho | Conteúdo |
 |---|---|
 | `backend/app/` | Código da API (`config.py`, `main.py`) |
+| `backend/app/core/` | `iso_reader`, `zso`, `bincue`, `archive`, `library` (pastas do OPL) |
+| `backend/app/db/` | Catálogo SQLite (`aiosqlite`): `database.py`, `models.py` |
+| `backend/app/services/` | `inbox_processor.py`, `watcher.py` |
 | `backend/tests/` | Testes; `fixtures/iso_builder.py` gera imagens sintéticas |
 | `frontend/` | SPA React (a criar) |
 | `docker/` | Containers, incluindo o Samba (a criar) |
 | `docs/` | Documentação complementar |
 | `data/` | Runtime, **fora do git**: `inbox/`, `PS2SMB/`, `backups/` |
+
+### Regras do processamento da inbox
+
+- Só arquivos diretamente em `inbox/` (`.iso`, `.zso`, `.cue`, `.zip`, `.7z`); outras
+  extensões são ignoradas. Um `.cue` espera os arquivos que referencia.
+- Trabalho intermediário em `inbox/.tmp/`; conteúdo inválido ou nome já existente na
+  biblioteca vai para `inbox/erro/`. Falhas do ambiente (`OSError`, SQLite) mantêm o
+  arquivo na inbox.
+- A instalação é tudo ou nada (arquivos e registros): uma falha desfaz o que foi movido.
+- O original é **removido** depois que o jogo entra na biblioteca. Nada é sobrescrito.
+- Mídia: acima de 700 MiB é DVD; senão `CD-XA001` no PVD indica CD. BIN de setores
+  2352 é sempre CD.
+- ZSO: cabeçalho `<4sIQIBBH` (24 bytes).
 
 ### Convenções do OPL
 
@@ -62,8 +82,8 @@ cartão MX4SIO.
 - **Testes:** pytest + pytest-asyncio; `pycdlib` apenas para validar as fixtures.
 
 Dependências entram em `backend/pyproject.toml` **e** `backend/requirements.txt`
-(mantenha os dois em sincronia) na fase que passar a usá-las. watchdog, Pillow e
-lz4 ainda não estão declarados.
+(mantenha os dois em sincronia) na fase que passar a usá-las. Pillow ainda não está
+declarado.
 
 ## Comandos
 

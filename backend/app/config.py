@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     inbox_dir: Path = Path("data/inbox")
     smb_dir: Path = Path("data/PS2SMB")
     backups_dir: Path = Path("data/backups")
+    database_path: Path = Path("data/ps2hub.db")
+
+    inbox_stability_seconds: float = Field(5.0, gt=0)
+    archive_max_extracted_bytes: int = Field(10 * 1024**3, gt=0)
 
     smb_share_name: str = Field("PS2SMB", pattern=r"^[A-Za-z0-9_-]+$")
     smb_port: int = Field(445, ge=1, le=65535)
@@ -56,7 +60,7 @@ class Settings(BaseSettings):
     igdb_client_id: str | None = None
     igdb_client_secret: SecretStr | None = None
 
-    @field_validator("inbox_dir", "smb_dir", "backups_dir")
+    @field_validator("inbox_dir", "smb_dir", "backups_dir", "database_path")
     @classmethod
     def _anchor_to_repo_root(cls, value: Path) -> Path:
         """Resolve caminhos relativos a partir da raiz do repositório."""

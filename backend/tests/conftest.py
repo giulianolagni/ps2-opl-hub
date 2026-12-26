@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 
 from app.config import Settings, get_settings
+from app.db.database import Database
+from app.services.inbox_processor import InboxProcessor
 from tests.fixtures import iso_builder
 
 
@@ -65,3 +67,21 @@ def iso_with_malformed_cnf(tmp_path: Path) -> Path:
 @pytest.fixture
 def random_file(tmp_path: Path) -> Path:
     return iso_builder.write_random_file(tmp_path / "random.iso")
+
+
+@pytest.fixture
+def settings(tmp_path: Path) -> Settings:
+    """Configuração com todos os diretórios dentro de `tmp_path`."""
+    return Settings(
+        inbox_dir=tmp_path / "inbox",
+        smb_dir=tmp_path / "PS2SMB",
+        backups_dir=tmp_path / "backups",
+        database_path=tmp_path / "db" / "ps2hub.db",
+    )
+
+
+@pytest.fixture
+async def processor(settings: Settings) -> InboxProcessor:
+    instance = InboxProcessor(settings, Database(settings.database_path))
+    await instance.prepare()
+    return instance
