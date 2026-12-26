@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from app import __version__
+from app.api import ps2_ftp
 from app.config import get_settings
 
 
@@ -15,6 +16,7 @@ class HealthResponse(BaseModel):
 
 def create_app() -> FastAPI:
     app = FastAPI(title="ps2-opl-hub", version=__version__)
+    app.include_router(ps2_ftp.router)
 
     @app.get("/api/health", response_model=HealthResponse)
     async def health() -> HealthResponse:

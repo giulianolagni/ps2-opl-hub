@@ -8,6 +8,8 @@ from pathlib import Path
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.ps2.paths import validate_ps2_path
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -50,6 +52,10 @@ class Settings(BaseSettings):
 
     ps2_ip: IPv4Address | None = None
     ps2_ftp_port: int = Field(21, ge=1, le=65535)
+    ps2_ftp_username: str | None = None
+    ps2_ftp_password: SecretStr | None = None
+    ps2_opl_elf_path: str = "/mc/0/BOOT/OPNPS2LD.ELF"
+    ps2_opl_cfg_path: str = "/mc/0/OPL/conf_opl.cfg"
 
     ftp_connect_timeout_seconds: float = Field(10.0, gt=0)
     ftp_transfer_timeout_seconds: float = Field(120.0, gt=0)
@@ -61,6 +67,11 @@ class Settings(BaseSettings):
     steamgriddb_api_key: SecretStr | None = None
     igdb_client_id: str | None = None
     igdb_client_secret: SecretStr | None = None
+
+    @field_validator("ps2_opl_elf_path", "ps2_opl_cfg_path")
+    @classmethod
+    def _validate_remote_path(cls, value: str) -> str:
+        return validate_ps2_path(value, write=True)
 
     @field_validator(
         "inbox_dir", "smb_dir", "backups_dir", "database_path",

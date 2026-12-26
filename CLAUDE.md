@@ -12,8 +12,13 @@ OPL (Open PS2 Loader) + wLaunchELF, com sincronização opcional para MX4SIO.
 - **Fase 2 (concluída)**: catálogo de metadados, conversão de artes para os slots do
   OPL, scraper em cascata, `CFG/<GAME_ID>.cfg` e `ArtService`.
 
-**Ainda não existem**: FTP, sync MX4SIO, container Samba, frontend e endpoints além
-de `/api/health`. O `InboxWatcher` ainda **não é iniciado pela API** (`app/main.py`),
+- **Fase 3 (concluída)**: cliente FTP para o wLaunchELF, backup/restauração de Memory
+  Cards, atualização do OPL com rollback, `Ps2FtpService` e `GET /api/ps2/ftp/status`.
+
+**Ainda não existem**: sync MX4SIO, container Samba, frontend e endpoints além de
+`/api/health` e `/api/ps2/ftp/status` (backup, restauração e atualização só existem no
+serviço). Nada disso foi testado em um PS2 real, só contra o servidor mock.
+O `InboxWatcher` ainda **não é iniciado pela API** (`app/main.py`),
 e o `ArtService` só atua se for passado ao `InboxProcessor` (`art_service=`).
 
 ## Arquitetura
@@ -52,8 +57,10 @@ cartão MX4SIO.
 | `backend/app/core/` | `iso_reader`, `zso`, `bincue`, `archive`, `library` (pastas do OPL) |
 | `backend/app/art/` | `catalog` (+ `catalog_data.json`), `image_processor`, `scraper`, `cfg`, `paths` |
 | `backend/app/db/` | Catálogo SQLite (`aiosqlite`): `database.py`, `models.py` |
-| `backend/app/services/` | `inbox_processor.py`, `watcher.py`, `art_service.py` |
-| `backend/tests/` | Testes; `fixtures/iso_builder.py` gera imagens sintéticas |
+| `backend/app/ps2/` | `paths`, `ftp_client`, `mc_backup`, `opl_updater`, `snapshots` |
+| `backend/app/api/` | Routers (`ps2_ftp.py`) |
+| `backend/app/services/` | `inbox_processor.py`, `watcher.py`, `art_service.py`, `ps2_ftp_service.py` |
+| `backend/tests/` | Testes; `fixtures/iso_builder.py` gera imagens e `fixtures/mock_ftp.py` imita o `ps2ftpd` |
 | `frontend/` | SPA React (a criar) |
 | `docker/` | Containers, incluindo o Samba (a criar) |
 | `docs/` | Documentação complementar |
@@ -82,6 +89,22 @@ cartão MX4SIO.
 - O enriquecimento não sobrescreve artes existentes, e sua falha não afeta a instalação.
 - CFG: precedência overrides > arquivo existente > catálogo; ZSO sempre liga o bit 1
   de `$Compatibility`. Valores de até 255 bytes; `Players=players/N`, `Vmode=vmode/ntsc`.
+
+### Regras do FTP (wLaunchELF / `ps2ftpd`)
+
+- **Uma conexão por vez.** Toda operação passa pelo lock do `Ps2FtpClient`; sequências
+  usam `client.session()` (não reentrante). Manter uma única instância do serviço
+  (hoje em `app.state`); `uvicorn` com vários workers quebraria essa garantia.
+- Todo caminho remoto passa por `validate_ps2_path`. Dispositivos aceitos: `mc`, `hdd`,
+  `pfs`. MX4SIO, `bdm` e `mass` são bloqueados (risco de queda do IOP). Arquivos cujo
+  nome apenas contém "mx4sio" (p.ex. `mx4sio_bd.irx`) são permitidos.
+- O servidor não tem `MLSD`; `CWD` responde 250 até para pasta inexistente; um envio
+  interrompido pode responder `226`. Por isso: existência se confere por `LIST` e todo
+  envio é verificado (tamanho; no OPL, também SHA-256 por releitura).
+- Login: o wLaunchELF inicia o `ps2ftpd` com `-anonymous`, então o padrão (sem usuário) serve.
+- Backups: `backups/mc/<slot>/<id>/` e `backups/opl/<id>/`; só valem com `manifest.json`,
+  gravado por último. A restauração exige `confirm=True`, confere tudo antes de enviar e
+  não apaga arquivos do cartão que não estejam no backup.
 
 ### Convenções do OPL
 
