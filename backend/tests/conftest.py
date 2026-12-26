@@ -77,6 +77,8 @@ def settings(tmp_path: Path) -> Settings:
         smb_dir=tmp_path / "PS2SMB",
         backups_dir=tmp_path / "backups",
         database_path=tmp_path / "db" / "ps2hub.db",
+        art_cache_dir=tmp_path / "cache" / "art",
+        metadata_cache_dir=tmp_path / "cache" / "metadata",
     )
 
 

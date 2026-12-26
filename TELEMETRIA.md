@@ -6,6 +6,7 @@ Registro consolidado do consumo do Claude Code CLI (`claude --output-format json
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
 | Fase 0 — Fundação e Fixtures | `high` | 25 | 330.9s | 24 (+99.506 opus) | 63.794 | 613.504 | 31.101 (+10.047 opus) | $1.2220 | `chore(fase-0): bootstrap do projeto e fixtures iso9660` |
 | Fase 1 — Motor ISO9660 e Watcher | `high` | 21 | 785.6s | 38 (+181.096 opus) | 148.508 | 1.796.804 | 88.150 (+18.779 opus) | $2.7501 | `feat(fase-1): motor iso9660, conversao e watcher inbox` |
+| Fase 2 — Artes OPL e Gerador CFG | `medium` | 18 | 706.7s | 32 (+342.738 opus / 195.753 haiku) | 139.291 (+238.012 haiku) | 1.528.342 (+558.432 haiku) | 49.047 (+19.784 opus / 30.121 haiku) | $3.1348 | `feat(fase-2): pipeline de artes opl e gerador de cfg` |
 
 ## Detalhamento por Fase
 
@@ -22,3 +23,11 @@ Registro consolidado do consumo do Claude Code CLI (`claude --output-format json
   - `claude-sonnet-5-6`: input=38, cache_creation=148.508, cache_read=1.796.804, output=88.150 (thinking=29.901), custo=$1.6502
   - `claude-opus-5-6`: input=181.096, output=18.779, custo=$1.1000
 - **Gate de QA:** 235/235 testes `pytest` passando em 17.64s.
+
+### Fase 2
+- **Session ID:** `4115e032-1eda-4c24-96b9-79bd1de15f9e`
+- **Modelos reportados:**
+  - `claude-sonnet-5-6`: input=32, cache_creation=139.291, cache_read=1.528.342, output=49.047 (thinking=8.108), custo=$1.1953
+  - `claude-opus-5-6`: input=342.738, output=19.784, custo=$1.7666
+  - `claude-haiku-5-5`: input=195.753, cache_creation=238.012, cache_read=558.432, output=30.121 (thinking=18.026), custo=$0.1728
+- **Gate de QA:** 343 passed, 1 skipped (symlink no Windows) em 19.72s.

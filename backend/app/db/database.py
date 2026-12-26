@@ -62,6 +62,16 @@ _GAME_COLUMNS = (
 )
 
 
+def _to_game(row: aiosqlite.Row) -> Game:
+    return Game(
+        **{
+            **dict(row),
+            "has_cover": bool(row["has_cover"]),
+            "art_pending": bool(row["art_pending"]),
+        }
+    )
+
+
 def _now() -> str:
     return datetime.now(UTC).isoformat()
 
@@ -166,16 +176,66 @@ class Database:
                 ids.append(list(rows)[0]["id"])
         return ids
 
-    async def list_games(self) -> list[Game]:
+    async def list_games(
+        self,
+        *,
+        media: str | None = None,
+        file_format: str | None = None,
+        art_pending: bool | None = None,
+        search: str | None = None,
+    ) -> list[Game]:
+        """Jogos filtrados; `search` procura um trecho do título ou do Game ID."""
+        clauses: list[str] = []
+        values: list[object] = []
+        for column, value in (("media", media), ("format", file_format),
+                              ("art_pending", art_pending)):
+            if value is not None:
+                clauses.append(f"{column} = ?")
+                values.append(value)
+        if search:
+            escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            clauses.append("(title LIKE ? ESCAPE '\\' OR game_id LIKE ? ESCAPE '\\')")
+            values += [f"%{escaped}%"] * 2
+        where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
         async with self._connect() as connection:
-            rows = await connection.execute_fetchall("SELECT * FROM games ORDER BY id")
-        return [
-            Game(
-                **{
-                    **dict(row),
-                    "has_cover": bool(row["has_cover"]),
-                    "art_pending": bool(row["art_pending"]),
-                }
+            rows = await connection.execute_fetchall(
+                f"SELECT * FROM games{where} ORDER BY id", values
             )
-            for row in rows
-        ]
+        return [_to_game(row) for row in rows]
+
+    async def get_game(self, row_id: int) -> Game | None:
+        async with self._connect() as connection:
+            rows = await connection.execute_fetchall("SELECT * FROM games WHERE id = ?", (row_id,))
+        return next((_to_game(row) for row in rows), None)
+
+    async def get_games_by_game_id(self, game_id: str) -> list[Game]:
+        """Todos os registros do Game ID (o mesmo jogo pode ter mais de uma imagem)."""
+        async with self._connect() as connection:
+            rows = await connection.execute_fetchall(
+                "SELECT * FROM games WHERE game_id = ? ORDER BY id", (game_id,)
+            )
+        return [_to_game(row) for row in rows]
+
+    async def update_game(
+        self,
+        row_id: int,
+        *,
+        title: str | None = None,
+        vmode: str | None = None,
+        version: str | None = None,
+    ) -> None:
+        """Atualiza os metadados informados (`None` mantém o valor atual)."""
+        async with self._connect() as connection:
+            await connection.execute(
+                "UPDATE games SET title = COALESCE(?, title), vmode = COALESCE(?, vmode),"
+                " version = COALESCE(?, version), updated_at = ? WHERE id = ?",
+                (title, vmode, version, _now(), row_id),
+            )
+
+    async def set_art_status(self, game_id: str, *, has_cover: bool, art_pending: bool) -> None:
+        async with self._connect() as connection:
+            await connection.execute(
+                "UPDATE games SET has_cover = ?, art_pending = ?, updated_at = ?"
+                " WHERE game_id = ?",
+                (has_cover, art_pending, _now(), game_id),
+            )

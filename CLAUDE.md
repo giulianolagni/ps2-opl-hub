@@ -9,9 +9,12 @@ OPL (Open PS2 Loader) + wLaunchELF, com sincronização opcional para MX4SIO.
 - **Fase 1 (concluída)**: leitor ISO9660, conversão `.bin/.cue`, extração segura de
   `.zip`/`.7z`, ZSO, catálogo SQLite, processador e watcher da `inbox/`.
 
-**Ainda não existem**: capas/metadados (`ART/`), FTP, sync MX4SIO, container Samba,
-frontend e endpoints além de `/api/health`. O `InboxWatcher` ainda **não é iniciado
-pela API** (`app/main.py`).
+- **Fase 2 (concluída)**: catálogo de metadados, conversão de artes para os slots do
+  OPL, scraper em cascata, `CFG/<GAME_ID>.cfg` e `ArtService`.
+
+**Ainda não existem**: FTP, sync MX4SIO, container Samba, frontend e endpoints além
+de `/api/health`. O `InboxWatcher` ainda **não é iniciado pela API** (`app/main.py`),
+e o `ArtService` só atua se for passado ao `InboxProcessor` (`art_service=`).
 
 ## Arquitetura
 
@@ -30,13 +33,13 @@ pela API** (`app/main.py`).
   PS2 (wLaunchELF) ◄──── FTP ──── backend
 ```
 
-Fluxo de uma imagem nova (o passo 5, exceto o registro no SQLite, ainda não existe):
+Fluxo de uma imagem nova (o passo 5 depende do `ArtService`):
 
 1. Chega em `data/inbox` e é detectada (watchdog).
 2. Validação ISO9660 e leitura do `SYSTEM.CNF` para obter o Game ID.
 3. Conversão `.bin/.cue` → `.iso` quando necessário; compressão ZSO opcional (lz4).
 4. Nomeação e movimentação para `CD/` ou `DVD/` em `data/PS2SMB`.
-5. Capas e metadados (httpx, Pillow) em `ART/`; registro no SQLite.
+5. Registro no SQLite; depois, CFG em `CFG/` e capas (httpx, Pillow) em `ART/`.
 
 Separadamente: transferência e backup via FTP (wLaunchELF) e sync opcional para
 cartão MX4SIO.
@@ -47,13 +50,14 @@ cartão MX4SIO.
 |---|---|
 | `backend/app/` | Código da API (`config.py`, `main.py`) |
 | `backend/app/core/` | `iso_reader`, `zso`, `bincue`, `archive`, `library` (pastas do OPL) |
+| `backend/app/art/` | `catalog` (+ `catalog_data.json`), `image_processor`, `scraper`, `cfg`, `paths` |
 | `backend/app/db/` | Catálogo SQLite (`aiosqlite`): `database.py`, `models.py` |
-| `backend/app/services/` | `inbox_processor.py`, `watcher.py` |
+| `backend/app/services/` | `inbox_processor.py`, `watcher.py`, `art_service.py` |
 | `backend/tests/` | Testes; `fixtures/iso_builder.py` gera imagens sintéticas |
 | `frontend/` | SPA React (a criar) |
 | `docker/` | Containers, incluindo o Samba (a criar) |
 | `docs/` | Documentação complementar |
-| `data/` | Runtime, **fora do git**: `inbox/`, `PS2SMB/`, `backups/` |
+| `data/` | Runtime, **fora do git**: `inbox/`, `PS2SMB/`, `backups/`, `cache/` |
 
 ### Regras do processamento da inbox
 
@@ -67,6 +71,17 @@ cartão MX4SIO.
 - Mídia: acima de 700 MiB é DVD; senão `CD-XA001` no PVD indica CD. BIN de setores
   2352 é sempre CD.
 - ZSO: cabeçalho `<4sIQIBBH` (24 bytes).
+
+### Regras de artes e CFG
+
+- Slots: `COV` 140x200, `COV2` 242x344, `BG` 640x480, `SCR` 250x188 (JPEG); `ICO` 64x64,
+  `LGO` 300x125 (PNG RGBA). **Pendência:** no `master` do OPL,
+  `ethGetImage` usa `texDiscoverLoad`, que só abre `.png`; assim, `COV`, `COV2`, `BG` e
+  `SCR` em JPEG não aparecem via rede, apesar de `has_cover=True`. Decidir se mudam para PNG.
+- Cascata: cache → OPL art (por serial) → ps2-covers → Libretro → SteamGridDB → IGDB.
+- O enriquecimento não sobrescreve artes existentes, e sua falha não afeta a instalação.
+- CFG: precedência overrides > arquivo existente > catálogo; ZSO sempre liga o bit 1
+  de `$Compatibility`. Valores de até 255 bytes; `Players=players/N`, `Vmode=vmode/ntsc`.
 
 ### Convenções do OPL
 
@@ -82,8 +97,7 @@ cartão MX4SIO.
 - **Testes:** pytest + pytest-asyncio; `pycdlib` apenas para validar as fixtures.
 
 Dependências entram em `backend/pyproject.toml` **e** `backend/requirements.txt`
-(mantenha os dois em sincronia) na fase que passar a usá-las. Pillow ainda não está
-declarado.
+(mantenha os dois em sincronia) na fase que passar a usá-las.
 
 ## Comandos
 

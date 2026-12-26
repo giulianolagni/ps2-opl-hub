@@ -22,6 +22,7 @@ from app.core import archive, bincue, iso_reader, zso
 from app.core.library import ensure_opl_directories
 from app.db.database import Database
 from app.db.models import Game, JobStage, JobStatus
+from app.services.art_service import ArtService
 
 logger = logging.getLogger(__name__)
 
@@ -137,7 +138,9 @@ class InboxProcessor:
         database: Database,
         *,
         on_event: EventCallback | None = None,
+        art_service: ArtService | None = None,
     ) -> None:
+        self.art_service = art_service
         self.settings = settings
         self.database = database
         self.on_event = on_event
@@ -193,9 +196,24 @@ class InboxProcessor:
                 except OSError as exc:
                     logger.warning("não foi possível remover %s: %s", source.name, exc)
             await self._report(job_id, path.name, JobStage.DONE, 100, JobStatus.DONE)
+            # Só depois de concluído: uma falha aqui não desfaz nem rejeita o jogo.
+            games = await self._enrich(games)
             return ProcessResult(job_id, JobStatus.DONE, games=games)
         finally:
             shutil.rmtree(work_dir, ignore_errors=True)
+
+    async def _enrich(self, games: tuple[Game, ...]) -> tuple[Game, ...]:
+        """Metadados, artes e CFG, quando há um `ArtService`."""
+        if self.art_service is None:
+            return games
+        enriched: list[Game] = []
+        for game in games:
+            try:
+                game = await self.art_service.enrich_game(game)
+            except Exception as exc:
+                logger.warning("não foi possível enriquecer %s: %s", game.game_id, exc)
+            enriched.append(game)
+        return tuple(enriched)
 
     async def _prepare_items(self, job_id: int, path: Path, work_dir: Path) -> list[_Prepared]:
         if path.suffix.lower() not in ARCHIVE_SUFFIXES:
