@@ -46,6 +46,11 @@ def _check_key(key: str) -> str:
     return key
 
 
+def validate_cfg_key(key: str) -> str:
+    """Levanta `ValueError` para uma chave que o OPL não aceitaria."""
+    return _check_key(key)
+
+
 class CfgFile:
     """Linhas de um `.cfg`, na ordem original."""
 

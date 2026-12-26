@@ -64,9 +64,23 @@ class Settings(BaseSettings):
     naming_format: NamingFormat = NamingFormat.MODERN
     zso_auto_compress: bool = False
 
+    smb_advertise_host: str | None = Field(None, pattern=r"^[A-Za-z0-9._:-]{1,253}$")
+    """Endereço do servidor SMB mostrado na UI; vazio = IP local detectado."""
+    mx4sio_mount_dir: Path | None = None
+    runtime_settings_path: Path = Path("data/runtime_settings.json")
+    upload_max_bytes: int = Field(10 * 1024**3, gt=0)
+
     steamgriddb_api_key: SecretStr | None = None
     igdb_client_id: str | None = None
     igdb_client_secret: SecretStr | None = None
+
+    @field_validator("mx4sio_mount_dir")
+    @classmethod
+    def _require_absolute_mount(cls, value: Path | None) -> Path | None:
+        """Um ponto de montagem relativo seria quase sempre um engano."""
+        if value is not None and not value.expanduser().is_absolute():
+            raise ValueError("mx4sio_mount_dir deve ser um caminho absoluto")
+        return value.expanduser() if value is not None else None
 
     @field_validator("ps2_opl_elf_path", "ps2_opl_cfg_path")
     @classmethod
@@ -75,7 +89,7 @@ class Settings(BaseSettings):
 
     @field_validator(
         "inbox_dir", "smb_dir", "backups_dir", "database_path",
-        "art_cache_dir", "metadata_cache_dir",
+        "art_cache_dir", "metadata_cache_dir", "runtime_settings_path",
     )
     @classmethod
     def _anchor_to_repo_root(cls, value: Path) -> Path:

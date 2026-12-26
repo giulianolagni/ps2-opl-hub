@@ -454,6 +454,11 @@ class Ps2FtpClient:
         self._probe_task: asyncio.Task[ProbeResult] | None = None
         self._last_probe: ProbeResult | None = None
 
+    @property
+    def busy(self) -> bool:
+        """Há uma sessão ou sondagem usando (ou esperando) a conexão."""
+        return bool(self._sessions) or self._lock.locked()
+
     def _connect_blocking(self) -> ftplib.FTP:
         started = time.perf_counter()
         ftp = ftplib.FTP(encoding=ENCODING)

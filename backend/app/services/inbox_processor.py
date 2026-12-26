@@ -146,6 +146,8 @@ class InboxProcessor:
         self.on_event = on_event
         self.inbox_dir = settings.inbox_dir.resolve()
         self.smb_dir = settings.smb_dir.resolve()
+        # O watcher e a API podem pedir o processamento ao mesmo tempo.
+        self._lock = asyncio.Lock()
 
     async def prepare(self) -> None:
         """Cria diretórios e banco e limpa restos de uma execução anterior."""
@@ -157,6 +159,17 @@ class InboxProcessor:
 
     async def process(self, path: Path) -> ProcessResult:
         """Processa um arquivo completo que está diretamente na inbox."""
+        async with self._lock:
+            return await self._process(path)
+
+    async def process_if_present(self, path: Path) -> ProcessResult | None:
+        """Como `process`, mas `None` se outro pedido já tirou o arquivo da inbox."""
+        async with self._lock:
+            if not (path.is_symlink() or path.is_file()):
+                return None
+            return await self._process(path)
+
+    async def _process(self, path: Path) -> ProcessResult:
         if path.parent.resolve() != self.inbox_dir:
             raise ValueError(f"arquivo fora da inbox: {path}")
         path = self.inbox_dir / path.name

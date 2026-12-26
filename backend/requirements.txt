@@ -10,6 +10,7 @@ watchdog>=7.1,<8
 lz4>=4.4,<5
 py7zr>=1.1,<2
 Pillow>=13,<14
+python-multipart>=0.0.20,<1
 
 # Testes
 pytest>=9.2,<10

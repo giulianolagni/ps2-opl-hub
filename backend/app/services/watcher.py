@@ -23,6 +23,7 @@ from app.services.inbox_processor import (
     APPLE_DOUBLE_PREFIX,
     SUPPORTED_SUFFIXES,
     InboxProcessor,
+    ProcessResult,
 )
 
 logger = logging.getLogger(__name__)
@@ -91,6 +92,31 @@ class StabilityTracker:
         self._seen.pop(path, None)
 
 
+async def process_ready(processor: InboxProcessor, settle_seconds: float) -> list[ProcessResult]:
+    """Processa já o que está completo na inbox, sem esperar o watcher.
+
+    Um arquivo que mude durante `settle_seconds` ainda está sendo copiado e fica.
+    """
+    candidates = sorted(
+        path
+        for path in processor.inbox_dir.iterdir()
+        if path.suffix.lower() in SUPPORTED_SUFFIXES
+        and not path.name.startswith(APPLE_DOUBLE_PREFIX)
+        and (path.is_symlink() or path.is_file())
+    )
+    tracker = StabilityTracker(0)
+    for path in candidates:
+        tracker.ready_signature(path)
+    await asyncio.sleep(settle_seconds)
+    results = []
+    for path in candidates:
+        if tracker.ready_signature(path) is not None:
+            result = await processor.process_if_present(path)
+            if result is not None:
+                results.append(result)
+    return results
+
+
 class _Handler(FileSystemEventHandler):
     """Roda na thread do watchdog; só repassa caminhos ao laço asyncio."""
 
@@ -125,6 +151,10 @@ class InboxWatcher:
         self._observer: BaseObserver | None = None
         self._task: asyncio.Task[None] | None = None
         self._stopping = asyncio.Event()
+
+    @property
+    def running(self) -> bool:
+        return self._task is not None and not self._task.done()
 
     async def start(self) -> None:
         if self._task is not None:
@@ -209,7 +239,9 @@ class InboxWatcher:
         self._tracker.forget(path)
         if self._failed.get(path) == signature:
             return
-        result = await self.processor.process(path)
+        result = await self.processor.process_if_present(path)
+        if result is None:
+            return
         if result.status is JobStatus.ERROR and result.retained:
             self._failed[path] = signature
         else:

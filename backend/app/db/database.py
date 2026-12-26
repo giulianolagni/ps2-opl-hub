@@ -232,6 +232,19 @@ class Database:
                 (title, vmode, version, _now(), row_id),
             )
 
+    async def delete_game(self, row_id: int) -> None:
+        async with self._connect() as connection:
+            await connection.execute("DELETE FROM games WHERE id = ?", (row_id,))
+
+    async def count_games(self) -> tuple[int, int]:
+        """`(total, com arte pendente)`."""
+        async with self._connect() as connection:
+            rows = await connection.execute_fetchall(
+                "SELECT COUNT(*), COALESCE(SUM(art_pending), 0) FROM games"
+            )
+        total, pending = list(rows)[0]
+        return total, pending
+
     async def set_art_status(self, game_id: str, *, has_cover: bool, art_pending: bool) -> None:
         async with self._connect() as connection:
             await connection.execute(

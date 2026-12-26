@@ -15,11 +15,12 @@ OPL (Open PS2 Loader) + wLaunchELF, com sincronização opcional para MX4SIO.
 - **Fase 3 (concluída)**: cliente FTP para o wLaunchELF, backup/restauração de Memory
   Cards, atualização do OPL com rollback, `Ps2FtpService` e `GET /api/ps2/ftp/status`.
 
-**Ainda não existem**: sync MX4SIO, container Samba, frontend e endpoints além de
-`/api/health` e `/api/ps2/ftp/status` (backup, restauração e atualização só existem no
-serviço). Nada disso foi testado em um PS2 real, só contra o servidor mock.
-O `InboxWatcher` ainda **não é iniciado pela API** (`app/main.py`),
-e o `ArtService` só atua se for passado ao `InboxProcessor` (`art_service=`).
+- **Fase 4 (concluída)**: API REST completa, eventos SSE, sync seguro do MX4SIO e
+  `InboxWatcher`/`ArtService` ligados no `lifespan`.
+
+**Ainda não existem**: frontend (a API já serve `frontend/dist` quando houver build) e
+container Samba. A API **não tem autenticação**. Nada foi testado em um PS2 ou cartão
+SD reais, só contra o servidor mock e diretórios temporários.
 
 ## Arquitetura
 
@@ -53,13 +54,13 @@ cartão MX4SIO.
 
 | Caminho | Conteúdo |
 |---|---|
-| `backend/app/` | Código da API (`config.py`, `main.py`) |
+| `backend/app/` | Código da API (`config.py`, `main.py` com `create_app`) |
 | `backend/app/core/` | `iso_reader`, `zso`, `bincue`, `archive`, `library` (pastas do OPL) |
 | `backend/app/art/` | `catalog` (+ `catalog_data.json`), `image_processor`, `scraper`, `cfg`, `paths` |
 | `backend/app/db/` | Catálogo SQLite (`aiosqlite`): `database.py`, `models.py` |
 | `backend/app/ps2/` | `paths`, `ftp_client`, `mc_backup`, `opl_updater`, `snapshots` |
-| `backend/app/api/` | Routers (`ps2_ftp.py`) |
-| `backend/app/services/` | `inbox_processor.py`, `watcher.py`, `art_service.py`, `ps2_ftp_service.py` |
+| `backend/app/api/` | Routers (`games`, `art`, `inbox`, `ps2_ftp`, `mx4sio`, `settings`, `events`), `deps`, `schemas`, `errors` |
+| `backend/app/services/` | `inbox_processor.py`, `watcher.py`, `art_service.py`, `ps2_ftp_service.py`, `mx4sio_sync.py`, `events.py`, `runtime_settings.py` |
 | `backend/tests/` | Testes; `fixtures/iso_builder.py` gera imagens e `fixtures/mock_ftp.py` imita o `ps2ftpd` |
 | `frontend/` | SPA React (a criar) |
 | `docker/` | Containers, incluindo o Samba (a criar) |
@@ -111,6 +112,28 @@ cartão MX4SIO.
 - Game ID no formato `SLUS_203.12` (4 letras, `_`, 3 dígitos, `.`, 2 dígitos).
 - Nome `modern`: `Nome do Jogo.iso`. Nome `legacy`: `SLUS_203.12.Nome do Jogo.iso`.
 - Capas em `ART/`, nomeadas pelo Game ID (p.ex. `SLUS_203.12_COV.jpg`).
+
+### Regras da API
+
+- Serviços vivem em `app.state`, criados no `lifespan`; importar `app.main` não toca o disco.
+- Erros de domínio viram status HTTP em `api/errors.py`. Não registrar handler para `ValueError`.
+- Escritas com `Origin` de outro site são recusadas (403): o CORS não barra formulários.
+- Uploads para a inbox passam por `inbox/.tmp/` e recusam (não reescrevem) nomes inválidos.
+- `PATCH /api/settings` só altera `RUNTIME_FIELDS`, persistidos em
+  `data/runtime_settings.json`, que **tem precedência** sobre o `.env`. Nenhum `SecretStr`
+  sai em resposta. A troca de IP/porta do PS2 reconfigura a mesma instância do
+  `Ps2FtpService` e responde 409 se houver operação em andamento.
+- Eventos SSE: tipos `inbox`, `ps2` e `mx4sio`. Publicar só a partir do event loop.
+- Com um cliente SSE conectado, o encerramento depende do encadeamento de sinais em
+  `main.py`; com `uvicorn` pela linha de comando, `--timeout-graceful-shutdown` é a garantia extra.
+
+### Regras do sync MX4SIO
+
+- O cartão é montado **no computador**; o FTP continua sem acesso ao MX4SIO.
+- Sem `.mx4sio-sync.json` (arquivo regular com um objeto JSON) na raiz, nada é escrito.
+- Ordem: validar caminho e marcador → backup de `VMC/*.bin` em `backups/vmc/<id>/` → copiar.
+- Delta: imagens por tamanho; ART/CFG por conteúdo. Nada é apagado do cartão.
+- `mount_path` não pode conter nem estar em `PS2SMB`, `inbox`, `backups` ou na pasta do banco.
 
 ## Stack
 

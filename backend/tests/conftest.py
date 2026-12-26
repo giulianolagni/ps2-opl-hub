@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from app.art.scraper import ArtScraper
 from app.config import Settings, get_settings
 from app.db.database import Database
 from app.services.inbox_processor import InboxProcessor
@@ -21,6 +22,16 @@ def isolated_settings_env(monkeypatch: pytest.MonkeyPatch):
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
+
+
+@pytest.fixture
+def no_art_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Para testes que passam pelo `ArtService` da aplicação: nenhuma fonte tem a arte."""
+
+    async def fetch(*_: object, **__: object) -> None:
+        return None
+
+    monkeypatch.setattr(ArtScraper, "fetch", fetch)
 
 
 @pytest.fixture(params=iso_builder.GAME_IDS)
@@ -79,6 +90,7 @@ def settings(tmp_path: Path) -> Settings:
         database_path=tmp_path / "db" / "ps2hub.db",
         art_cache_dir=tmp_path / "cache" / "art",
         metadata_cache_dir=tmp_path / "cache" / "metadata",
+        runtime_settings_path=tmp_path / "runtime_settings.json",
     )
 
 

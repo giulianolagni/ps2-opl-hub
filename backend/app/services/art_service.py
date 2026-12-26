@@ -37,9 +37,11 @@ class ArtService:
     def _metadata(self, game: Game) -> GameMetadata:
         return self.catalog.resolve(game.game_id, game.title)
 
-    async def enrich_game(self, game: Game) -> Game:
+    async def enrich_game(self, game: Game, *, keep_title: bool = False) -> Game:
         """Grava o CFG, baixa as artes que faltam e atualiza o catálogo SQLite."""
         metadata = await asyncio.to_thread(self._metadata, game)
+        if keep_title:  # o título pode ter sido editado pelo usuário
+            metadata = replace(metadata, title=game.title)
         # O CFG vem antes da rede: um ZSO não pode ficar sem `$Compatibility`.
         await self.regenerate_cfg(game)
         if game.id is not None and metadata.title != game.title:
