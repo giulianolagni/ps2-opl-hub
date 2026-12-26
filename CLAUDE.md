@@ -18,8 +18,11 @@ OPL (Open PS2 Loader) + wLaunchELF, com sincronização opcional para MX4SIO.
 - **Fase 4 (concluída)**: API REST completa, eventos SSE, sync seguro do MX4SIO e
   `InboxWatcher`/`ArtService` ligados no `lifespan`.
 
-**Ainda não existem**: frontend (a API já serve `frontend/dist` quando houver build) e
-container Samba. A API **não tem autenticação**. Nada foi testado em um PS2 ou cartão
+- **Fase 5 (concluída)**: dashboard web (React + TypeScript + Vite + Tailwind) em
+  `frontend/`, com as abas Biblioteca, Inbox & Fila, PS2 Rede, MX4SIO Sync e
+  Configurações; a API serve o build de `frontend/dist`.
+
+**Ainda não existe**: o container Samba. O frontend não tem testes automatizados. A API **não tem autenticação**. Nada foi testado em um PS2 ou cartão
 SD reais, só contra o servidor mock e diretórios temporários.
 
 ## Arquitetura
@@ -62,7 +65,7 @@ cartão MX4SIO.
 | `backend/app/api/` | Routers (`games`, `art`, `inbox`, `ps2_ftp`, `mx4sio`, `settings`, `events`), `deps`, `schemas`, `errors` |
 | `backend/app/services/` | `inbox_processor.py`, `watcher.py`, `art_service.py`, `ps2_ftp_service.py`, `mx4sio_sync.py`, `events.py`, `runtime_settings.py` |
 | `backend/tests/` | Testes; `fixtures/iso_builder.py` gera imagens e `fixtures/mock_ftp.py` imita o `ps2ftpd` |
-| `frontend/` | SPA React (a criar) |
+| `frontend/` | SPA React: `src/api/` (tipos e cliente), `src/hooks/` (SSE), `src/tabs/`, `src/components/` |
 | `docker/` | Containers, incluindo o Samba (a criar) |
 | `docs/` | Documentação complementar |
 | `data/` | Runtime, **fora do git**: `inbox/`, `PS2SMB/`, `backups/`, `cache/` |
@@ -152,11 +155,34 @@ Dependências entram em `backend/pyproject.toml` **e** `backend/requirements.txt
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt   # Linux/macOS: .venv/bin/python
 .venv\Scripts\python -m pytest
+# da raiz também funciona (pytest.ini): backend\.venv\Scripts\pytest.exe
 .venv\Scripts\python -m uvicorn app.main:app --reload
 ```
 
 Ao subir com `uvicorn` pela linha de comando, host e porta vêm das flags
 (`--host`, `--port`); `python -m app.main` usa `PS2HUB_WEB_HOST`/`PS2HUB_WEB_PORT`.
+
+```powershell
+# a partir de frontend/
+npm install
+npm run dev         # http://localhost:5173, com proxy de /api para 127.0.0.1:8000
+npm run typecheck   # tsc --noEmit
+npm run build       # gera frontend/dist
+```
+
+A API só registra o frontend se `frontend/dist/index.html` existir **ao iniciar**: depois
+do primeiro build, reinicie o servidor. A porta 5173 é fixa porque só essa origem pode
+escrever na API em desenvolvimento.
+
+### Regras do frontend
+
+- `src/api/types.ts` espelha os schemas do backend: mude os dois juntos.
+- Os eventos SSE são nomeados (`inbox`, `ps2`, `mx4sio`): usar `addEventListener`, num
+  único `EventSource` (`hooks/useEvents.tsx`).
+- Capa, CFG e título chegam depois do evento `inbox` `done`: a biblioteca recarrega
+  algumas vezes em seguida.
+- Modo de compatibilidade N do OPL = bit `1 << (N-1)` de `$Compatibility`.
+- `PATCH /api/settings` e `.cfg`: enviar só o que mudou.
 
 ## Convenções de código
 

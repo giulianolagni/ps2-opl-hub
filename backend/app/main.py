@@ -34,6 +34,14 @@ logger = logging.getLogger(__name__)
 FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
 DEV_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
 _SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
+# No Windows o `mimetypes` lê o registro, que pode dar `text/plain` para `.js`;
+# o navegador então recusa o módulo e a página fica em branco.
+_STATIC_MEDIA_TYPES = {
+    ".html": "text/html",
+    ".js": "text/javascript",
+    ".css": "text/css",
+    ".svg": "image/svg+xml",
+}
 
 
 class HealthResponse(BaseModel):
@@ -79,19 +87,22 @@ def _serve_frontend(app: FastAPI, dist: Path) -> None:
     """Build estático da SPA; rotas desconhecidas devolvem o `index.html`."""
     root = dist.resolve()
 
+    def respond(file: Path) -> FileResponse:
+        return FileResponse(file, media_type=_STATIC_MEDIA_TYPES.get(file.suffix.lower()))
+
     @app.get("/{path:path}", include_in_schema=False)
     async def frontend(path: str) -> FileResponse:
         if path == "api" or path.startswith("api/"):
             raise HTTPException(404, "Not Found")
         # Caminho absoluto ou UNC: nem chega a ser consultado.
         if path.startswith(("/", "\\")) or PureWindowsPath(path).drive:
-            return FileResponse(root / "index.html")
+            return respond(root / "index.html")
         try:
             target = (root / path).resolve()
             is_file = target.is_relative_to(root) and target.is_file()
         except (OSError, ValueError):
             is_file = False
-        return FileResponse(target if is_file else root / "index.html")
+        return respond(target if is_file else root / "index.html")
 
 
 def create_app(settings: Settings | None = None, *, start_watcher: bool = True) -> FastAPI:

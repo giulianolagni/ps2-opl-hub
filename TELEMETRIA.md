@@ -9,6 +9,7 @@ Registro consolidado do consumo do Claude Code CLI (`claude --output-format json
 | Fase 2 — Artes OPL e Gerador CFG | `medium` | 18 | 706.7s | 32 (+342.738 opus / 195.753 haiku) | 139.291 (+238.012 haiku) | 1.528.342 (+558.432 haiku) | 49.047 (+19.784 opus / 30.121 haiku) | $3.1348 | `feat(fase-2): pipeline de artes opl e gerador de cfg` |
 | Fase 3 — Cliente FTP e Backups MC/OPL | `high` | 30 | 909.6s | 38 (+171.390 opus / 27.870 haiku) | 142.781 (+168.752 haiku) | 1.607.455 (+437.780 haiku) | 83.931 (+14.457 opus / 19.051 haiku) | $2.5950 | `feat(fase-3): cliente ftp wlaunchelf, backup mc e update opl` |
 | Fase 4 — API FastAPI, SSE e MX4SIO | `medium` | 17 | 738.3s | 26 (+265.995 opus) | 137.498 | 1.347.439 | 59.703 (+21.992 opus) | $2.7798 | `feat(fase-4): api fastapi, eventos sse e sync seguro mx4sio` |
+| Fase 5 — Dashboard Web React + Tailwind | `medium` | 36 | 827.2s | 52 (+268.947 opus / 9.696 haiku) | 170.408 (+133.721 haiku) | 3.108.548 (+101.914 haiku) | 58.763 (+14.111 opus / 7.121 haiku) | $2.9552 | `feat(fase-5): dashboard web completo` |
 
 ## Detalhamento por Fase
 
@@ -48,3 +49,11 @@ Registro consolidado do consumo do Claude Code CLI (`claude --output-format json
   - `claude-sonnet-5-6`: input=26, cache_creation=137.498, cache_read=1.347.439, output=59.703 (thinking=7.649), custo=$1.2760
   - `claude-opus-5-6`: input=265.995, output=21.992, custo=$1.5038
 - **Gate de QA:** 547 passed, 1 skipped (symlink no Windows) em 40.17s.
+
+### Fase 5
+- **Session ID:** `37fb0788-f393-477e-9a0b-c5b456db853f`
+- **Modelos reportados:**
+  - `claude-sonnet-5-6`: input=52, cache_creation=170.408, cache_read=3.108.548, output=58.763 (thinking=6.513), custo=$1.5749
+  - `claude-opus-5-6`: input=268.947, output=14.111, custo=$1.3580
+  - `claude-haiku-5-5`: input=9.696, cache_creation=133.721, cache_read=101.914, output=7.121 (thinking=1.923), custo=$0.0223
+- **Gate de QA:** `tsc --noEmit` (0 erros), `vite build` (883ms), 565 passed + 1 skipped em 41.91s.
