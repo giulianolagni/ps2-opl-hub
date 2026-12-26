@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ps2-opl-hub-backend"
+version = "0.1.0"
+description = "Backend do ps2-opl-hub: gerenciador de PlayStation 2 para OPL e wLaunchELF"
+requires-python = ">=3.12"
+# Manter em sincronia com requirements.txt.
+dependencies = [
+    "fastapi>=0.168,<1",
+    "uvicorn[standard]>=0.58,<1",
+    "pydantic>=2.14,<3",
+    "pydantic-settings>=2.16,<3",
+    "httpx>=0.28,<1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2,<10",
+    "pytest-asyncio>=1.5,<2",
+    "pycdlib>=1.23,<2",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# basetemp local: não depende do estado de %TEMP% (um link "pytest-current"
+# inacessível ali faz o pytest sair com erro). É apagado a cada execução,
+# então não rode duas sessões em paralelo no mesmo diretório.
+addopts = "--strict-markers --strict-config --basetemp=.pytest_tmp"

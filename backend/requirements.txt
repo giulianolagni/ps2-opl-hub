@@ -1,0 +1,12 @@
+# Manter em sincronia com pyproject.toml.
+# Runtime
+fastapi>=0.168,<1
+uvicorn[standard]>=0.58,<1
+pydantic>=2.14,<3
+pydantic-settings>=2.16,<3
+httpx>=0.28,<1
+
+# Testes
+pytest>=9.2,<10
+pytest-asyncio>=1.5,<2
+pycdlib>=1.23,<2

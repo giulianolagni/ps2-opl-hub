@@ -1,0 +1,67 @@
+"""Fixtures compartilhadas. Tudo é gerado em `tmp_path`."""
+
+import os
+from pathlib import Path
+
+import pytest
+
+from app.config import Settings, get_settings
+from tests.fixtures import iso_builder
+
+
+@pytest.fixture(autouse=True)
+def isolated_settings_env(monkeypatch: pytest.MonkeyPatch):
+    """Impede que o `.env` e as variáveis `PS2HUB_*` do desenvolvedor afetem os testes."""
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
+    for key in list(os.environ):
+        if key.upper().startswith("PS2HUB_"):
+            monkeypatch.delenv(key)
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+@pytest.fixture(params=iso_builder.GAME_IDS)
+def game_id(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+@pytest.fixture(params=list(iso_builder.Media))
+def media(request: pytest.FixtureRequest) -> iso_builder.Media:
+    return request.param
+
+
+@pytest.fixture
+def iso_path(tmp_path: Path, game_id: str, media: iso_builder.Media) -> Path:
+    """ISO válida, para cada combinação de Game ID e mídia."""
+    return iso_builder.write_iso(tmp_path / "game.iso", game_id, media=media)
+
+
+@pytest.fixture(params=(1, 2), ids=("mode1", "mode2"))
+def bin_mode(request: pytest.FixtureRequest) -> int:
+    return request.param
+
+
+@pytest.fixture
+def bin_cue(tmp_path: Path, bin_mode: int) -> tuple[Path, Path]:
+    return iso_builder.write_bin_cue(tmp_path, mode=bin_mode)
+
+
+@pytest.fixture
+def truncated_iso(tmp_path: Path) -> Path:
+    return iso_builder.write_truncated_iso(tmp_path / "truncated.iso")
+
+
+@pytest.fixture
+def iso_without_cnf(tmp_path: Path) -> Path:
+    return iso_builder.write_iso_without_cnf(tmp_path / "no_cnf.iso")
+
+
+@pytest.fixture
+def iso_with_malformed_cnf(tmp_path: Path) -> Path:
+    return iso_builder.write_iso_with_malformed_cnf(tmp_path / "bad_cnf.iso")
+
+
+@pytest.fixture
+def random_file(tmp_path: Path) -> Path:
+    return iso_builder.write_random_file(tmp_path / "random.iso")

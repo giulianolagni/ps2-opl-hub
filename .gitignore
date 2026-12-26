@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.pytest_tmp/
+*.egg-info/
+build/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+dist/
+
+# Segredos e configuração local (.env.example continua versionado)
+.env
+.env.*
+!.env.example
+
+# Dados de runtime (ancorado na raiz para não ocultar, p.ex., frontend/src/data/)
+/data/
+
+# Imagens de jogos: nunca versionar
+*.iso
+*.ISO
+*.zso
+*.ZSO
+*.bin
+*.BIN
+*.cue
+*.CUE
