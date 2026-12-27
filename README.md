@@ -1,5 +1,7 @@
 # ps2-opl-hub
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/giulianochiochetta)
+
 Gerenciador de PlayStation 2 pela rede, para [OPL (Open PS2 Loader)](https://github.com/ps2homebrew/Open-PS2-Loader)
 e [wLaunchELF](https://github.com/ps2homebrew/wLaunchELF): você coloca a imagem do jogo em uma
 pasta, ele organiza a biblioteca, compartilha por SMBv1 isolado e cuida de capas,
