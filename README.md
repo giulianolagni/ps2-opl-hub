@@ -214,3 +214,4 @@ data/
 ## Documentação
 
 - [Guia do PS2 na rede](docs/GUIA_PS2_REDE.md): OPL, wLaunchELF, backups, UDPBD e MX4SIO.
+- [Changelog](CHANGELOG.md): mudanças por versão.
