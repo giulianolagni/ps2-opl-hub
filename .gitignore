@@ -30,3 +30,6 @@ dist/
 *.BIN
 *.cue
 *.CUE
+
+# Configuração local do Claude Code (.claude/settings.json é compartilhado)
+.claude/settings.local.json

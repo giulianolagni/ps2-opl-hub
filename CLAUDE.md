@@ -1,120 +1,126 @@
 # ps2-opl-hub
 
-Gerencia uma biblioteca de PlayStation 2 pela rede, para OPL (Open PS2 Loader) e
-wLaunchELF. Arquitetura, variáveis e estrutura de `data/` estão no `README.md`.
+Manages a PlayStation 2 library over the network, for OPL (Open PS2 Loader) and wLaunchELF.
+Architecture, environment variables and the `data/` layout are documented in `README.md`.
 
-## O que ainda não foi validado
+## Not validated yet
 
-- Nada rodou em um PS2 ou cartão SD reais, só contra o FTP simulado e pastas temporárias.
-- As imagens Docker nunca foram construídas (o computador de desenvolvimento não tem
-  Docker). Os testes de Docker leem os arquivos ou simulam comandos: teste verde não prova
-  que a imagem sobe, que o OPL negocia SMBv1 nem que o UDPBD funciona.
-- A API não tem autenticação e o frontend não tem testes.
-- `COV`, `COV2`, `BG` e `SCR` são JPEG, mas `ethGetImage` do OPL só abre `.png`: essas capas
-  podem não aparecer pela rede, apesar de `has_cover=True`. Falta decidir se mudam para PNG.
+- Nothing has run against a real PS2 or SD card, only a simulated FTP server and temporary
+  folders.
+- The Docker images have never been built. The Docker tests read the files or simulate
+  commands, so a green run does not prove that the images start, that OPL negotiates SMBv1 or
+  that UDPBD works.
+- The API has no authentication and the frontend has no tests.
+- `COV`, `COV2`, `BG` and `SCR` are JPEG, but OPL's `ethGetImage` only opens `.png`: these
+  images may not show up over the network even when `has_cover=True`. Whether to switch to PNG
+  is undecided.
 
-## Comandos
-
-```bash
-bash scripts/check.sh       # tudo: dependências, build do frontend e pytest (Linux e Git Bash)
-```
-
-Um teste isolado, a partir da raiz (no Windows, `backend/.venv/Scripts/python`):
+## Commands
 
 ```bash
-backend/.venv/bin/python -m pytest backend/tests/test_zso.py
+bash scripts/check.sh       # everything: dependencies, frontend build and pytest (Linux and Git Bash)
 ```
 
-- Não rode duas sessões de pytest em paralelo: `.pytest_tmp` é apagado a cada execução.
-- O smoke test do servidor é pulado sem `frontend/dist`; por isso o `check.sh` faz o build antes.
-- A API só registra o frontend se `frontend/dist/index.html` existir ao iniciar.
-- Em desenvolvimento, só `http://localhost:5173` pode escrever na API; a porta do Vite é fixa.
+Single test file, from the repository root:
 
-Rodar o app com a configuração padrão processa a `data/inbox` real e **remove os
-originais** depois de instalar. Para experimentar, aponte `PS2HUB_INBOX_DIR`, `PS2HUB_SMB_DIR`,
+```bash
+backend/.venv/bin/python -m pytest backend/tests/test_zso.py          # Linux
+backend/.venv/Scripts/python -m pytest backend/tests/test_zso.py      # Windows
+```
+
+There is no linter. `npm run typecheck` in `frontend/` checks types without building.
+
+- Don't run two pytest sessions in parallel: `.pytest_tmp` is wiped on every run.
+- The server smoke test is skipped without `frontend/dist`, which is why `check.sh` builds first.
+- The API only serves the frontend if `frontend/dist/index.html` exists at startup.
+- In development only `http://localhost:5173` may write to the API, so the Vite port is fixed.
+
+Running the app with the default configuration processes the real `data/inbox` and **deletes the
+originals** after installing them. To experiment, point `PS2HUB_INBOX_DIR`, `PS2HUB_SMB_DIR`,
 `PS2HUB_BACKUPS_DIR`, `PS2HUB_DATABASE_PATH`, `PS2HUB_ART_CACHE_DIR`,
-`PS2HUB_METADATA_CACHE_DIR` e `PS2HUB_RUNTIME_SETTINGS_PATH` para uma pasta temporária, e
-deixe `PS2HUB_PS2_IP` e `PS2HUB_MX4SIO_MOUNT_DIR` vazios. `data/` não tem cópia no git.
+`PS2HUB_METADATA_CACHE_DIR` and `PS2HUB_RUNTIME_SETTINGS_PATH` at a temporary folder, and leave
+`PS2HUB_PS2_IP` and `PS2HUB_MX4SIO_MOUNT_DIR` empty. `data/` has no copy in git.
 
-## Git e definição de pronto
+## Git and definition of done
 
-Commits em branch de trabalho são livres. Push na `main` e merge ficam com o mantenedor,
-que revisa pelo PR. Uma tarefa está pronta quando `scripts/check.sh` passa, o comportamento
-novo tem teste e o PR diz o que não pôde ser validado (hardware, Docker).
+Commit freely on working branches. Pushing to `main` and merging are left to the maintainer, who
+reviews through the PR. A task is done when `scripts/check.sh` passes, new behavior has a test,
+and the PR states what could not be validated (hardware, Docker).
 
-## Regras de domínio
+## Domain rules
 
-### Inbox e biblioteca
+### Inbox and library
 
-- A instalação é tudo ou nada e nunca sobrescreve: o original é apagado em seguida, então
-  uma falha no meio perderia o jogo.
-- Conteúdo inválido vai para `inbox/erro/`; falha do ambiente (`OSError`, SQLite) mantém o
-  arquivo na inbox, porque o problema não é dele.
-- O watcher também varre a pasta a cada 5 s: eventos de arquivo não atravessam bind mounts
-  do Docker Desktop.
-- Mídia: acima de 700 MiB é DVD; senão, `CD-XA001` no PVD indica CD. BIN de setores 2352 é
-  sempre CD. O OPL procura cada tipo na sua pasta.
-- Falha ao buscar capas não afeta a instalação, e o enriquecimento não sobrescreve artes
-  existentes, que podem ter sido escolhidas pelo usuário.
-- CFG: overrides > arquivo existente > catálogo. O modo N do OPL é o bit `1 << (N-1)` de
-  `$Compatibility`; ZSO sempre liga o bit 1.
+- Installation is all-or-nothing and never overwrites: the original is deleted right after, so a
+  failure halfway would lose the game.
+- Invalid content goes to `inbox/erro/`. Environment failures (`OSError`, SQLite) leave the file
+  in the inbox, because the file is not at fault.
+- The watcher also scans the folder every 5 s: file events don't cross Docker Desktop bind mounts.
+- Media type: above 700 MiB is DVD; otherwise `CD-XA001` in the PVD means CD. A BIN with
+  2352-byte sectors is always CD. OPL looks for each type in its own folder.
+- A failed artwork lookup doesn't affect installation, and enrichment never overwrites existing
+  artwork, which the user may have picked.
+- CFG precedence: overrides > existing file > catalog. OPL mode N is bit `1 << (N-1)` of
+  `$Compatibility`; ZSO always sets bit 1.
 
-### FTP (`ps2ftpd` do wLaunchELF)
+### FTP (wLaunchELF's `ps2ftpd`)
 
-- O servidor aceita uma conexão por vez. Tudo passa pelo lock do `Ps2FtpClient`; sequências
-  usam `client.session()`, que não é reentrante. O lock vive no processo: mantenha uma única
-  instância do serviço e um único worker do `uvicorn`.
-- `mx4sio`, `bdm` e `mass` são bloqueados porque o acesso pode derrubar o IOP do console.
-  Todo caminho remoto passa por `validate_ps2_path`. Arquivos cujo nome só contém "mx4sio"
-  (`mx4sio_bd.irx`) são permitidos.
-- As respostas não são confiáveis: `CWD` dá 250 para pasta inexistente e um envio
-  interrompido pode dar 226. Confira existência por `LIST` e verifique todo envio (tamanho;
-  no OPL, também SHA-256 por releitura).
-- Um backup só vale com `manifest.json`, gravado por último para denunciar cópias
-  incompletas. A restauração exige `confirm=True` e não apaga o que não está no backup.
+- The server accepts one connection at a time. Everything goes through the `Ps2FtpClient` lock;
+  sequences use `client.session()`, which is not reentrant. The lock lives in the process, so keep
+  a single service instance and a single `uvicorn` worker.
+- `mx4sio`, `bdm` and `mass` are blocked because accessing them can crash the console's IOP. Every
+  remote path goes through `validate_ps2_path`. Files that merely contain "mx4sio" in their name
+  (`mx4sio_bd.irx`) are allowed.
+- Server replies are unreliable: `CWD` returns 250 for a missing folder and an interrupted upload
+  may return 226. Check existence with `LIST` and verify every upload (size; for OPL, also SHA-256
+  by reading it back).
+- A backup is only valid with `manifest.json`, written last so that incomplete copies are
+  detectable. Restoring requires `confirm=True` and doesn't delete files missing from the backup.
 
 ### MX4SIO
 
-- O cartão é montado no computador, nunca acessado por FTP.
-- Sem `.mx4sio-sync.json` na raiz, nada é escrito: é o que impede gravar no disco errado.
-- Ordem: validar caminho e marcador, backup de `VMC/*.bin`, copiar. Nada é apagado do cartão.
+- The card is mounted on the computer, never accessed over FTP.
+- Nothing is written unless `.mx4sio-sync.json` exists at the card's root: this is what prevents
+  writing to the wrong disk.
+- Order: validate path and marker, back up `VMC/*.bin`, copy. Nothing is deleted from the card.
 
-### API e frontend
+### API and frontend
 
-- Não registre handler para `ValueError`: ele esconderia bugs como erro do cliente. Só
-  exceções do projeto viram status HTTP, em `api/errors.py`.
-- Publique eventos SSE só a partir do event loop: `asyncio.Queue` não é segura entre threads.
-- Escritas com `Origin` de outro site recebem 403, porque o CORS não barra formulários.
-- `data/runtime_settings.json` tem precedência sobre o `.env`. Só `RUNTIME_FIELDS` entram
-  ali; segredos usam `SecretStr` e não saem em logs nem respostas.
-- `frontend/src/api/types.ts` espelha os schemas do backend: mude os dois juntos.
-- Os eventos SSE são nomeados, então `onmessage` não os recebe: use `addEventListener`, no
-  `EventSource` único de `hooks/useEvents.tsx`.
-- Capa, CFG e título chegam depois do evento `inbox` `done`; por isso a biblioteca recarrega
-  algumas vezes em seguida.
-- Em `PATCH /api/settings` e `.cfg`, envie só o que mudou, para não fixar valores padrão.
+- Don't register a handler for `ValueError`: it would disguise bugs as client errors. Only project
+  exceptions map to HTTP statuses, in `api/errors.py`.
+- Publish SSE events only from the event loop: `asyncio.Queue` is not thread-safe.
+- Writes with another site's `Origin` get a 403, because CORS doesn't stop form submissions.
+- `data/runtime_settings.json` takes precedence over `.env`. Only `RUNTIME_FIELDS` go there;
+  secrets use `SecretStr` and never appear in logs or responses.
+- `frontend/src/api/types.ts` mirrors the backend schemas: change both together.
+- SSE events are named, so `onmessage` never receives them: use `addEventListener` on the single
+  `EventSource` in `hooks/useEvents.tsx`.
+- Cover, CFG and title arrive after the `inbox` `done` event, so the library reloads a few times
+  afterwards.
+- In `PATCH /api/settings` and `.cfg` updates, send only what changed, to avoid pinning defaults.
 
 ### Docker
 
-- SMBv1 é inseguro e só existe porque o OPL exige: fica no container `ps2-smb`, que monta
-  apenas `data/PS2SMB`. Não o habilite no sistema hospedeiro nem o exponha à internet.
-- App e Samba gravam `data/PS2SMB` com o mesmo `PS2HUB_PUID`/`PS2HUB_PGID`; senão, um não
-  consegue alterar os arquivos do outro.
-- O OPL oficial não suporta UDPBD; o perfil `udpbd` é experimental.
+- SMBv1 is insecure and only present because OPL requires it: it stays in the `ps2-smb` container,
+  which mounts only `data/PS2SMB`. Don't enable it on the host or expose it to the internet.
+- The app and Samba write to `data/PS2SMB` with the same `PS2HUB_PUID`/`PS2HUB_PGID`; otherwise
+  neither can modify the other's files.
+- Official OPL doesn't support UDPBD; the `udpbd` profile is experimental.
 
-## Convenções
+## Conventions
 
-- Identificadores em inglês; documentação, comentários e docstrings em português.
-- Caminhos vindos de fora (API, arquivos compactados, FTP, `SYSTEM.CNF`, `.cue`) não são
-  confiáveis: resolva e exija `is_relative_to(base)` antes de tocar no disco. Nunca use
-  `extractall()` sem validar cada membro, como em `core/archive.py`.
-- Caminhos relativos da configuração são ancorados na raiz do repositório, para não
-  dependerem de onde o processo foi iniciado.
-- Use `encoding` explícito ao ler e gravar texto: o padrão do Windows não é UTF-8.
-- Importar um módulo não cria pastas nem abre rede, para os testes não tocarem dados reais.
-- Testes usam `tmp_path`, sem rede nem `.env`. Imagens de jogos têm direitos autorais e
-  nunca são versionadas: gere-as com `tests/fixtures/iso_builder.py`.
-- Dependência Python nova entra em `backend/pyproject.toml` e em `backend/requirements.txt`:
-  o CI usa o primeiro e o Docker, o segundo.
-- Variável `PS2HUB_*` nova também entra em `.env.example` (há teste). O Claude não tem acesso
-  a arquivos `.env*`: informe a linha para o mantenedor incluir.
+- Identifiers are in English; documentation, comments and docstrings are in Portuguese. This file
+  is the exception.
+- Paths from outside (API, archives, FTP, `SYSTEM.CNF`, `.cue`) are untrusted: resolve them and
+  require `is_relative_to(base)` before touching the disk. Never call `extractall()` without
+  validating each member, as `core/archive.py` does.
+- Relative paths in the configuration are anchored at the repository root, so they don't depend on
+  where the process was started.
+- Pass an explicit `encoding` when reading or writing text: the Windows default is not UTF-8.
+- Importing a module doesn't create folders or open connections, so tests never touch real data.
+- Tests use `tmp_path`, with no network and no `.env`. Game images are copyrighted and never
+  committed: generate them with `tests/fixtures/iso_builder.py`.
+- New Python dependencies go in both `backend/pyproject.toml` and `backend/requirements.txt`: CI
+  uses the former and Docker the latter.
+- New `PS2HUB_*` variables also go in `.env.example` (a test enforces it). Claude has no access to
+  `.env*` files: give the maintainer the line to add.
