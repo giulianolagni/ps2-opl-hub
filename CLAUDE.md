@@ -41,11 +41,24 @@ originals** after installing them. To experiment, point `PS2HUB_INBOX_DIR`, `PS2
 `PS2HUB_METADATA_CACHE_DIR` and `PS2HUB_RUNTIME_SETTINGS_PATH` at a temporary folder, and leave
 `PS2HUB_PS2_IP` and `PS2HUB_MX4SIO_MOUNT_DIR` empty. `data/` has no copy in git.
 
-## Git and definition of done
+## Git and commits
 
-Commit freely on working branches. Pushing to `main` and merging are left to the maintainer, who
-reviews through the PR. A task is done when `scripts/check.sh` passes, new behavior has a test,
-and the PR states what could not be validated (hardware, Docker).
+- Write commit messages, PR titles and descriptions, and documentation in English, using
+  Conventional Commits (`feat:`, `fix:`, `chore:`, `ci:`, `docs:`, `refactor:`, `test:`).
+- This applies going forward: never rewrite history to translate old commits.
+- Never add `Co-Authored-By` trailers or AI tool footers.
+
+## Autonomous delivery
+
+- Complete tasks end-to-end on a feature branch, never pushing directly to `main`: run
+  `scripts/check.sh`, commit, push, open a PR (`gh pr create`), wait for CI
+  (`gh pr checks --watch`), merge once it is green (`gh pr merge --merge --delete-branch`) and
+  sync local `main` (`git switch main && git pull origin main`).
+- A task is ready to merge when `scripts/check.sh` passes, new behavior has a test, and the PR
+  states what could not be validated (hardware, Docker).
+- Don't hand the user a list of `!` shell commands for routine git, PR, merge or release steps
+  that `.claude/settings.json` allows. Stop and ask only when CI still fails after fix attempts,
+  a destructive operation is genuinely needed, or an explicit safety rule blocks the action.
 
 ## Domain rules
 
@@ -109,8 +122,7 @@ and the PR states what could not be validated (hardware, Docker).
 
 ## Conventions
 
-- Identifiers are in English; documentation, comments and docstrings are in Portuguese. This file
-  is the exception.
+- Identifiers and new documentation are in English; code comments and docstrings are in Portuguese.
 - Paths from outside (API, archives, FTP, `SYSTEM.CNF`, `.cue`) are untrusted: resolve them and
   require `is_relative_to(base)` before touching the disk. Never call `extractall()` without
   validating each member, as `core/archive.py` does.
