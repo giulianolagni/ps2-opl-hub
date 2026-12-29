@@ -240,7 +240,7 @@ async def test_cross_site_writes_are_rejected(client: httpx.AsyncClient):
         "/api/inbox/upload", files=files, headers={"Origin": "http://evil.example"}
     )
     assert evil.status_code == 403
-    for origin in ("http://localhost:5173", "http://test"):
+    for origin in ("http://localhost:5173", "http://testserver"):
         response = await client.post("/api/inbox/process", headers={"Origin": origin})
         assert response.status_code == 200
     preflight = await client.options(
@@ -280,3 +280,8 @@ async def test_serves_frontend_without_hiding_api(
         assert (await client.get("/%5C%5Chost%5Cshare%5Cx")).text == "<p>spa</p>"
         missing = await client.get("/api/nao-existe")
         assert missing.status_code == 404 and missing.json() == {"detail": "Not Found"}
+
+
+async def test_unknown_host_is_rejected(client: httpx.AsyncClient):
+    response = await client.get("/api/health", headers={"Host": "evil.example"})
+    assert response.status_code == 400

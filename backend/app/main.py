@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import os
 import signal
 import threading
 from collections.abc import AsyncIterator, Iterator
@@ -13,6 +14,7 @@ from urllib.parse import urlsplit
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
@@ -33,6 +35,8 @@ logger = logging.getLogger(__name__)
 
 FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
 DEV_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
+# Contra DNS rebinding; `ALLOWED_HOSTS` acrescenta nomes e IPs de LAN/Tailscale.
+DEFAULT_HOSTS = ("localhost", "127.0.0.1", "[::1]", "testserver")
 _SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 # No Windows o `mimetypes` lê o registro, que pode dar `text/plain` para `.js`;
 # o navegador então recusa o módulo e a página fica em branco.
@@ -163,6 +167,11 @@ def create_app(settings: Settings | None = None, *, start_watcher: bool = True) 
         allow_origins=list(DEV_ORIGINS),
         allow_methods=["*"],
         allow_headers=["*"],
+    )
+    extra_hosts = (host.strip() for host in os.environ.get("ALLOWED_HOSTS", "").split(","))
+    app.add_middleware(
+        TrustedHostMiddleware,
+        allowed_hosts=[*DEFAULT_HOSTS, *filter(None, extra_hosts)],
     )
     register_error_handlers(app)
     for module in (games, art, inbox, ps2_ftp, mx4sio, settings_api, events):

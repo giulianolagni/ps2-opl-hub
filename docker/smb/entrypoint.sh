@@ -47,6 +47,9 @@ if [ -n "$USERNAME" ]; then
     VALID_USERS="valid users = $USERNAME"
 else
     [ -z "$PASSWORD" ] || fail "há senha sem usuário: defina PS2HUB_SMB_USERNAME ou apague a senha"
+    # Guest tem escrita no share: só com opt-in explícito.
+    [ "${SMB_ALLOW_GUEST:-}" = 1 ] ||
+        fail "defina PS2HUB_SMB_USERNAME e PS2HUB_SMB_PASSWORD, ou SMB_ALLOW_GUEST=1 para liberar guest"
     ACCOUNT=ps2hub
     GUEST_ACCOUNT=ps2hub
     MAP_TO_GUEST='Bad User'
