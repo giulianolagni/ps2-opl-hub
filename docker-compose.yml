@@ -6,7 +6,7 @@ services:
   ps2-opl-hub:
     build: .
     ports:
-      - "${PS2HUB_WEB_PORT:-8095}:${PS2HUB_WEB_PORT:-8095}"
+      - "${APP_BIND:-127.0.0.1}:${PS2HUB_WEB_PORT:-8095}:${PS2HUB_WEB_PORT:-8095}"
     env_file:
       - path: .env
         required: false
@@ -14,6 +14,7 @@ services:
     # container (host local, caminhos do computador) são substituídos aqui.
     environment:
       PS2HUB_WEB_HOST: 0.0.0.0
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
       PS2HUB_WEB_PORT: ${PS2HUB_WEB_PORT:-8095}
       PS2HUB_INBOX_DIR: /app/data/inbox
       PS2HUB_SMB_DIR: /app/data/PS2SMB
@@ -35,11 +36,12 @@ services:
   ps2-smb:
     build: ./docker/smb
     ports:
-      - "${PS2HUB_SMB_PORT:-445}:445"
+      - "${SMB_BIND:-127.0.0.1}:${PS2HUB_SMB_PORT:-445}:445"
     environment:
       PS2HUB_SMB_SHARE_NAME: ${PS2HUB_SMB_SHARE_NAME:-PS2SMB}
       PS2HUB_SMB_USERNAME: ${PS2HUB_SMB_USERNAME:-}
       PS2HUB_SMB_PASSWORD: ${PS2HUB_SMB_PASSWORD:-}
+      SMB_ALLOW_GUEST: ${SMB_ALLOW_GUEST:-}
       PS2HUB_PUID: ${PS2HUB_PUID:-1000}
       PS2HUB_PGID: ${PS2HUB_PGID:-1000}
     volumes:

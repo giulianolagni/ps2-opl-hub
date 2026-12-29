@@ -9,7 +9,7 @@ from tests.fixtures.mock_ftp import PASSWORD, USERNAME, MockPs2FtpServer
 
 async def get_status() -> dict:
     transport = httpx.ASGITransport(app=create_app())
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
         response = await client.get("/api/ps2/ftp/status")
     assert response.status_code == 200
     return response.json()

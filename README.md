@@ -190,10 +190,12 @@ data/
 
 ## Segurança
 
-- **A API não tem autenticação.** No Compose a porta web é publicada em todas as
-  interfaces: qualquer aparelho da rede local pode usar o dashboard, inclusive restaurar
-  um Memory Card. Para limitar ao próprio computador, troque em `docker-compose.yml` a
-  porta do serviço `ps2-opl-hub` por `"127.0.0.1:8095:8095"`.
+- **A API não tem autenticação.** No Compose a porta web só é publicada em `127.0.0.1`.
+  Para acesso por LAN ou Tailscale, defina no `.env` `APP_BIND` (ex.: `0.0.0.0`) e
+  `ALLOWED_HOSTS` (nomes e IPs usados no navegador, separados por vírgula): quem alcançar a
+  porta pode usar tudo, inclusive restaurar um Memory Card.
+- **O SMB também fica em `127.0.0.1`.** Para o PS2 acessar, defina `SMB_BIND`. Usuário e
+  senha são obrigatórios; para guest (sem senha), defina `SMB_ALLOW_GUEST=1`.
 - **SMBv1 é inseguro.** Fica isolado no container `ps2-smb`, em rede própria, montando
   apenas `data/PS2SMB`. **Nunca exponha à internet** (nada de redirecionar portas no
   roteador) e não habilite SMBv1 no sistema do computador.

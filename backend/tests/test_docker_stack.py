@@ -61,7 +61,7 @@ def test_compose_app_service(compose: dict):
     app = compose["services"]["ps2-opl-hub"]
 
     assert app["build"] == "."
-    assert app["ports"] == ["${PS2HUB_WEB_PORT:-8095}:${PS2HUB_WEB_PORT:-8095}"]
+    assert app["ports"] == ["${APP_BIND:-127.0.0.1}:${PS2HUB_WEB_PORT:-8095}:${PS2HUB_WEB_PORT:-8095}"]
     assert app["volumes"] == ["./data:/app/data"]
     assert app["env_file"] == [{"path": ".env", "required": False}]
     # Valores do `.env` que não valem dentro do container são substituídos.
@@ -76,7 +76,7 @@ def test_smb_service_sees_only_the_share(compose: dict):
 
     assert smb["build"] == "./docker/smb"
     assert smb["volumes"] == ["./data/PS2SMB:/ps2smb"]
-    assert smb["ports"] == ["${PS2HUB_SMB_PORT:-445}:445"]
+    assert smb["ports"] == ["${SMB_BIND:-127.0.0.1}:${PS2HUB_SMB_PORT:-445}:445"]
     # Sem `env_file`: o Samba não recebe os outros segredos do `.env`.
     assert "env_file" not in smb
     assert smb.get("network_mode") is None and not smb.get("privileged")
@@ -223,7 +223,7 @@ def run_entrypoint(tmp_path: Path, **variables: str) -> subprocess.CompletedProc
 
 
 def test_entrypoint_guest_access(tmp_path: Path):
-    result = run_entrypoint(tmp_path)
+    result = run_entrypoint(tmp_path, SMB_ALLOW_GUEST="1")
 
     assert result.returncode == 0, result.stderr
     assert sorted(path.name for path in (tmp_path / "share").iterdir()) == sorted(OPL_DIRECTORIES)
@@ -268,6 +268,7 @@ def test_entrypoint_authenticated_access(tmp_path: Path):
 @pytest.mark.parametrize(
     "variables",
     [
+        {},  # guest exige SMB_ALLOW_GUEST=1
         {"PS2HUB_SMB_USERNAME": "console"},  # sem senha: nunca vira guest
         {"PS2HUB_SMB_PASSWORD": "sem-usuario"},
         {"PS2HUB_SMB_USERNAME": "root", "PS2HUB_SMB_PASSWORD": "x"},

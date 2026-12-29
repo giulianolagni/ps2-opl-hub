@@ -301,7 +301,8 @@ async def test_sse_receives_published_event(running: tuple[FastAPI, httpx.AsyncC
     scope = {
         "type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"}, "method": "GET",
         "path": "/api/events", "raw_path": b"/api/events", "query_string": b"",
-        "headers": [], "scheme": "http", "server": ("test", 80), "client": ("x", 1),
+        "headers": [(b"host", b"testserver")], "scheme": "http", "server": ("testserver", 80),
+        "client": ("x", 1),
         "root_path": "", "http_version": "1.1",
     }
     task = asyncio.create_task(app(scope, receive, chunks.put))
